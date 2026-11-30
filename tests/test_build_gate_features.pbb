@@ -1,0 +1,23 @@
+|{ include, args = { repo, ... }, ... }|
+let
+    lib = include "${repo}/lead-lib.pbb" { };
+    config = |self| {
+        common = { out = self.c.inc; };
+    };
+    mod_a = |self| { c = { inc = ["feat_a"]; }; };
+    mod_b = |self| { c = { inc = ["feat_b"]; }; };
+    mod_ab = |self| { c = { inc = ["feat_a_or_b"]; }; };
+    mod_c = |self| { c = { inc = ["feat_c"]; }; };
+    mod_none = |self| { c = { inc = ["no_feat"]; }; };
+    mods = [
+        config,
+        (lib.lang.config.features ["a"]),
+        (lib.lang.config.features ["b"]),
+        (lib.gate_features ["a"] mod_a),
+        (lib.gate_features ["b"] mod_b),
+        (lib.gate_features ["c", "a"] mod_ab),
+        (lib.gate_features ["c"] mod_c),
+        (lib.gate_features [] mod_none),
+    ];
+in
+(lib.build mods) == ["feat_a", "feat_b", "feat_a_or_b"]
