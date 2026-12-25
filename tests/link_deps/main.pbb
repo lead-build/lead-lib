@@ -1,0 +1,42 @@
+|{ cwd, include, pb, args = { repo, ... }, ... }|
+let
+    lib = include "${repo}/lead-lib.pbb" { };
+
+    gen = pb.rule (|{ input, output, ... }| { command = ["cp", input, output]; });
+    script = gen { input = cwd / "src" / "mem.in"; output = cwd / "build" / "mem.ld"; };
+
+    config = lib.lang.config.simple "${cwd}";
+    linked = lib.lang.c.mod {
+        # The address of an absolute symbol is its value only without PIE
+        cflags = [ "-fno-pie" ];
+        ldflags = [ "-no-pie", "-Wl,-T,${script}" ];
+        reloc_flags = [ "-r" ];
+        link_deps = [ script ];
+    };
+
+    [relocated] = lib.build [
+        lib.lang.c.reloc_build "my_reloc",
+        config,
+        linked,
+        lib.lang.c.mod { src = [ "${cwd}/src/main.c" ]; },
+    ];
+in
+{
+    app = lib.build [
+        lib.lang.c.app_build "my_app",
+        config,
+        linked,
+        lib.lang.c.mod { src = [ "${cwd}/src/main.c" ]; },
+    ];
+    test = lib.test_report "${cwd}/out/test_report.txt" [
+        config,
+        linked,
+        lib.lang.c.mod { tests = [ "${cwd}/src/main.c" ]; },
+    ];
+    reloc = lib.build [
+        lib.lang.c.app_build "reloc_app",
+        config,
+        linked,
+        relocated,
+    ];
+}

@@ -51,6 +51,7 @@ let
             start_obj ? [],
             end_obj ? [],
             link_depfile ? false,
+            link_deps ? [],
             ...
         } = self.c;
         # With link_depfile, the linker writes the files that it read, the
@@ -75,22 +76,28 @@ let
     in
     # The start objects come first on the link line and the end objects last,
     # as the start files of a compiler driver do (crt1.o crti.o ... crtn.o)
+    # A path interpolated into ldflags does not carry its build, so a file read
+    # through ldflags is listed in link_deps
     |input| rule_link {
         input = start_obj ++ input ++ end_obj;
         output;
+        deps = link_deps;
     };
     tmpl_reloc = |self|
     let
-        { cmd_ld_reloc, reloc_flags ? [], ... } = self.c;
+        { cmd_ld_reloc, reloc_flags ? [], link_deps ? [], ... } = self.c;
         rule_reloc = pb.rule (|{ input, output, ... }| {
             command = [cmd_ld_reloc,] ++ reloc_flags ++ ["-o", output, input,];
             description = "LD reloc ${cmd_ld_reloc} ${output}";
         });
         target_name = self.config.target_name;
     in
+    # As for ldflags, a path interpolated into reloc_flags does not carry its
+    # build
     |objs| rule_reloc {
         input = objs;
         output = self.config.outdir / "${target_name}.o";
+        deps = link_deps;
     };
 in
 {
@@ -106,6 +113,7 @@ in
         feature_defines = |a b| a // b;
 
         extra_deps = |a b| a ++ b;
+        link_deps = |a b| a ++ b;
         defines = |a b| a // b;
         inc = |a b| a ++ b;
         src = |a b| a ++ b;
@@ -134,6 +142,7 @@ in
             reloc_flags = [];
             feature_defines = { };
             extra_deps = [];
+            link_deps = [];
             defines = {
                 |(feature, define)| (define, 1)
                 for self.c.feature_defines

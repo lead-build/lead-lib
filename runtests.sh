@@ -24,6 +24,18 @@ for F in $(find tests -maxdepth 1 -name 'test_*.pbb' -type f -printf '%f\n'); do
     fi
 done
 
+for F in $(find tests -maxdepth 1 -name 'test_*.sh' -type f -printf '%f\n'); do
+    printf "%-30s" "$F"
+    bash tests/$F > test_result/$F.out 2> test_result/$F.err
+    if [ $? -ne 0 ]; then
+        echo " FAIL - non-zero exit code"
+        FAILS=$((FAILS + 1))
+    else
+        echo " OK"
+        PASSES=$((PASSES + 1))
+    fi
+done
+
 echo "Tests completed. $PASSES passed, $FAILS failed."
 if [ $FAILS -ne 0 ]; then
     exit 1
